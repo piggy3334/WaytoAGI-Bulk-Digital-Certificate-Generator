@@ -70,7 +70,10 @@ function App() {
     };
 
     drawText(nameStyle);
-    drawText(workStyle);
+    // 只有当有作品数据时才绘制作品文字
+    if (data.length > 0 && data[0][1]) {
+      drawText(workStyle);
+    }
   }, [nameStyle, workStyle]);
 
   useEffect(() => {
@@ -106,12 +109,15 @@ function App() {
       const wb = XLSX.read(ev.target.result, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
-      // Skip header row
-      const rows = json.slice(1).filter((r) => r[0] && r[1]);
+      // Skip header row, keep rows with at least a name (column 0)
+      const rows = json.slice(1).filter((r) => r[0]);
       setData(rows);
       if (rows.length > 0) {
         setNameStyle((s) => ({ ...s, text: String(rows[0][0]) }));
-        setWorkStyle((s) => ({ ...s, text: String(rows[0][1]) }));
+        // 如果有第二列（作品名），更新作品样式预览
+        if (rows[0][1]) {
+          setWorkStyle((s) => ({ ...s, text: String(rows[0][1]) }));
+        }
         // 立即更新预览
         requestAnimationFrame(() => drawCanvas());
       }
@@ -212,12 +218,17 @@ function App() {
       };
 
       drawText(nameStyle, name);
-      drawText(workStyle, work);
+      // 如果有作品名才绘制
+      if (work) {
+        drawText(workStyle, work);
+      }
 
       const blob = await new Promise((resolve) => {
         offscreen.toBlob(resolve, 'image/jpeg', 0.95);
       });
-      zip.file(`${name}_${work}.jpg`, blob);
+      // 如果没有作品名，文件名只包含姓名
+      const fileName = work ? `${name}_${work}.jpg` : `${name}.jpg`;
+      zip.file(fileName, blob);
       setProgress(Math.round(((i + 1) / data.length) * 100));
     }
 
